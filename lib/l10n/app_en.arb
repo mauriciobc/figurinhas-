@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "@@author": "lolocomotive",
-  "appTitle": "Sticker maker",
+  "appTitle": "Figurinhas",
   "@appTitle": {
     "description": "The title of the application"
   },
@@ -180,5 +180,48 @@
   },
   "sheetNewPackTitle": "Name the new pack",
   "sheetCouldntRead": "Couldn't read this image",
-  "sheetSaveFailed": "Couldn't save the stickers"
+  "sheetSaveFailed": "Couldn't save the stickers",
+  "homeHeroTitle": "Your sheet becomes a pack",
+  "homeHeroBody": "Pick an image with several stickers. The app cuts out each one and you send them to WhatsApp.",
+  "homeHeroButton": "Choose a sheet",
+  "howItWorks": "How it works",
+  "howStep1": "Pick the sheet from your gallery",
+  "howStep2": "Check the cutouts and drop what you don't want",
+  "howStep3": "Tap Add to WhatsApp",
+  "otherWaysToStart": "Other ways to start",
+  "createFromScratch": "Start from scratch",
+  "createFromScratchHint": "One sticker at a time, with the editor",
+  "importPackHint": "A .wastickers file or an app backup",
+  "newPack": "New pack",
+  "cutSheet": "Cut out a sheet",
+  "cutSheetHint": "Many stickers at once",
+  "recommended": "Recommended",
+  "importFile": "Import a file",
+  "stickerCount": "{count, plural, =0{No stickers} =1{1 sticker} other{{count} stickers}}",
+  "@stickerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "byAuthor": "by {author}",
+  "@byAuthor": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "inWhatsapp": "In WhatsApp",
+  "missingStickers": "{count, plural, =1{1 more to send to WhatsApp} other{{count} more to send to WhatsApp}}",
+  "@missingStickers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "complete": "Finish",
+  "moreOptions": "More options"
 }

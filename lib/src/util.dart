@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_editor/image_editor.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
+import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/globals.dart';
@@ -38,7 +39,9 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
   context = navigatorKey.currentContext ?? context;
   try {
     await pack.sendToWhatsapp();
+    _markSent(pack);
   } on WhatsappStickersAlreadyAddedException catch (_) {
+    _markSent(pack);
   } on WhatsappStickersException catch (e) {
     showDialog(
       context: navigatorKey.currentContext!,
@@ -65,6 +68,13 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
         context: navigatorKey.currentContext!,
         builder: (_) => ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.toString()));
   }
+}
+
+void _markSent(StickerPack pack) {
+  if (pack.sentToWhatsapp) return;
+  pack.sentToWhatsapp = true;
+  savePacks(packs);
+  homeState?.update();
 }
 
 int colCount(double width) {

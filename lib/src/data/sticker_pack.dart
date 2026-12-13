@@ -20,8 +20,12 @@ class StickerPack {
   List<Sticker> stickers;
   String? trayIcon;
 
+  /// Set once the pack went to WhatsApp from this app. WhatsApp offers no
+  /// way to ask, so this is our own record.
+  bool sentToWhatsapp;
+
   StickerPack(this.title, this.author, this.id, this.stickers, this.imageDataVersion, this.animated,
-      {this.trayIcon, this.publisherWebsite, this.licenseAgreementWebsite, this.privacyPolicyWebsite});
+      {this.trayIcon, this.sentToWhatsapp = false, this.publisherWebsite, this.licenseAgreementWebsite, this.privacyPolicyWebsite});
 
   Future<void> sendToWhatsapp() async {
     if (stickers.isEmpty) throw Exception("No stickers!");
@@ -69,6 +73,7 @@ class StickerPack {
       "animated": animated,
       "stickers": stickers.map((sticker) => sticker.toJson()).toList(),
       "trayIcon": trayIcon,
+      "sentToWhatsapp": sentToWhatsapp,
       "publisherWebsite": publisherWebsite,
       "privacyPolicyWebsite": privacyPolicyWebsite,
       "licenseAgreementWebsite": licenseAgreementWebsite,
@@ -84,6 +89,7 @@ class StickerPack {
       json["imageDataVersion"],
       json["animated"] ?? false,
       trayIcon: json["trayIcon"],
+      sentToWhatsapp: json["sentToWhatsapp"] ?? false,
       publisherWebsite: json["publisherWebsite"],
       privacyPolicyWebsite: json["privacyPolicyWebsite"],
       licenseAgreementWebsite: json["licenseAgreementWebsite"],

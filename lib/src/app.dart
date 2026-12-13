@@ -126,8 +126,19 @@ class StickersAppState extends State<StickersApp> {
           // Define a light and dark color theme. Then, read the user's
           // preferred ThemeMode (light, dark, or system default) from the
           // SettingsController to display the correct theme.
-          theme: ThemeData(colorSchemeSeed: const Color(0xFF00897B)),
-          darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF00897B), brightness: Brightness.dark),
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF00897B),
+              dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+            ),
+          ),
+          darkTheme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF00897B),
+              brightness: Brightness.dark,
+              dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+            ),
+          ),
           themeMode: widget.settingsController.themeMode,
           navigatorKey: navigatorKey,
 

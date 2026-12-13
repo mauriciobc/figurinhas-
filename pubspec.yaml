@@ -70,6 +70,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/transparent.webp
+    - assets/icon/hero.png
   fonts:
     - family: Passions Conflict
       fonts:
