@@ -17,8 +17,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # O projeto original usa Gradle 8 e Kotlin 2.1; o Flutter 3.44 é o mais novo que aceita essas versões.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.44.9"
           channel: stable
           cache: true
 
