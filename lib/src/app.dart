@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_handler/share_handler.dart';
@@ -16,6 +18,7 @@ import 'package:stickers/src/pages/sticker_pack_page.dart';
 import 'package:stickers/src/pages/sticker_packs_page.dart';
 import 'package:stickers/src/pages/video_crop_page.dart';
 import 'package:stickers/src/sheet/sheet_import_page.dart';
+import 'package:stickers/src/sheet/sheet_splitter.dart';
 import 'package:stickers/src/util.dart';
 
 import 'settings/settings_controller.dart';
@@ -162,7 +165,11 @@ class StickersAppState extends State<StickersApp> {
                     final args = routeSettings.arguments as EditArguments;
                     return EditPage(args.pack, args.index, args.mediaPath, args.type);
                   case SheetImportPage.routeName:
-                    return SheetImportPage(pack: routeSettings.arguments as StickerPack?);
+                    final args = routeSettings.arguments;
+                    return SheetImportPage(
+                      pack: args is StickerPack ? args : null,
+                      imagePath: args is String ? args : null,
+                    );
                   case StickerPackPage.routeName:
                     return StickerPackPage(routeSettings.arguments as StickerPack, () {
                       setState(() {});
@@ -209,11 +216,36 @@ class StickersAppState extends State<StickersApp> {
       }
       return;
     }
-    this.media = media;
-    if (widget.settingsController.quickMode) {
-      _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor);
-      this.media = null;
+    // A sheet with many stickers goes to the cutting review, in any mode.
+    final path = media.attachments!.first!.path;
+    this.media = null;
+    bool isSheet = false;
+    try {
+      isSheet = await compute(looksLikeSheet, await File(path).readAsBytes());
+    } catch (e) {
+      debugPrint("Sheet check failed: $e");
     }
+    final navigator = await _navigator();
+    if (navigator == null) return;
+    if (isSheet) {
+      navigator.pushNamedAndRemoveUntil(SheetImportPage.routeName, (route) => route.isFirst, arguments: path);
+      return;
+    }
+    if (widget.settingsController.quickMode) {
+      await _quickAdd(media, widget.settingsController.defaultTitle, widget.settingsController.defaultAuthor);
+    } else {
+      // The home route reads [media] when it is built.
+      this.media = media;
+      navigator.pushNamedAndRemoveUntil('/', (Route<dynamic> route) => false);
+    }
+  }
+
+  /// The app's navigator, once the first frame has built it.
+  Future<NavigatorState?> _navigator() async {
+    for (var i = 0; i < 50 && navigatorKey.currentState == null; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    return navigatorKey.currentState;
   }
 
   Future<void> _quickAdd(SharedMedia media, String defaultTitle, String defaultAuthor) async {
@@ -243,6 +275,8 @@ class StickersAppState extends State<StickersApp> {
       }
     });
     if (!mounted) return;
+    // WhatsApp refuses packs with fewer than 3 stickers; the pack page says so.
+    if (pack.stickers.length < 3) return;
     await sendToWhatsappWithErrorHandling(pack, context);
   }
 }

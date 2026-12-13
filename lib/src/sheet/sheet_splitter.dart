@@ -659,3 +659,30 @@ List<Uint8List> splitSheetToPngs(Uint8List encoded) {
   final result = splitSheet(decoded);
   return [for (final s in result.stickers) img.encodePng(fitToSquare(s))];
 }
+
+/// Decides whether a shared image looks like a sticker sheet: it needs at
+/// least three separate stickers on a transparent or plain background.
+/// Works on a small copy so it stays quick. Suitable for `compute()`.
+bool looksLikeSheet(Uint8List encoded) {
+  final decoded = img.decodeImage(encoded);
+  if (decoded == null) return false;
+  final s = math.min(1.0, 900 / math.max(decoded.width, decoded.height));
+  final small = s < 1.0
+      ? img.copyResize(decoded,
+          width: math.max(1, (decoded.width * s).round()),
+          height: math.max(1, (decoded.height * s).round()),
+          interpolation: img.Interpolation.average)
+      : decoded.convert(numChannels: 4);
+  final probe = small.convert(numChannels: 4);
+  if (_transparentBorderFraction(probe) < 0.5) {
+    // A photo has no plain background: little of it disappears.
+    final cleared = probe.clone();
+    removeBackground(cleared);
+    var clear = 0;
+    for (final p in cleared) {
+      if (p.a <= _alphaThreshold) clear++;
+    }
+    if (clear < cleared.width * cleared.height * 0.25) return false;
+  }
+  return splitSheet(probe).stickers.length >= 3;
+}

@@ -26,11 +26,14 @@ enum _Stage { intro, working, review, nothingFound, saving }
 /// lets the person leave some out and saves the rest as a new pack, or into
 /// [pack] when one is given.
 class SheetImportPage extends StatefulWidget {
-  const SheetImportPage({super.key, this.pack});
+  const SheetImportPage({super.key, this.pack, this.imagePath});
 
   static const routeName = "/sheet";
 
   final StickerPack? pack;
+
+  /// A sheet that was shared to the app; it is cut as soon as the page opens.
+  final String? imagePath;
 
   @override
   State<SheetImportPage> createState() => _SheetImportPageState();
@@ -44,13 +47,27 @@ class _SheetImportPageState extends State<SheetImportPage> {
 
   int get _capacity => _maxStickers - (widget.pack?.stickers.length ?? 0);
 
+  @override
+  void initState() {
+    super.initState();
+    final path = widget.imagePath;
+    if (path != null) {
+      _stage = _Stage.working;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _split(() => File(path).readAsBytes()));
+    }
+  }
+
   Future<void> _pickAndSplit() async {
-    final l = AppLocalizations.of(context)!;
     final XFile? file = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
     if (file == null || !mounted) return;
+    await _split(file.readAsBytes);
+  }
+
+  Future<void> _split(Future<Uint8List> Function() read) async {
+    final l = AppLocalizations.of(context)!;
     setState(() => _stage = _Stage.working);
     try {
-      final bytes = await file.readAsBytes();
+      final bytes = await read();
       final stickers = await compute(splitSheetToPngs, bytes);
       if (!mounted) return;
       setState(() {

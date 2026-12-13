@@ -85,6 +85,28 @@ void main() {
   });
 
   final realSheet = Platform.environment['SHEET_FILE'];
+  test('a shared sheet is recognised as a sheet', () {
+    final sheet = syntheticSheet();
+    final white = img.Image(width: sheet.width, height: sheet.height, numChannels: 4);
+    img.fill(white, color: img.ColorRgba8(255, 255, 255, 255));
+    img.compositeImage(white, sheet);
+    expect(looksLikeSheet(img.encodePng(sheet)), isTrue);
+    expect(looksLikeSheet(img.encodeJpg(white)), isTrue);
+  });
+
+  test('a single sticker or a photo is not a sheet', () {
+    final one = img.copyCrop(syntheticSheet(), x: 0, y: 0, width: 240, height: 240);
+    expect(looksLikeSheet(img.encodePng(one)), isFalse);
+    final photo = img.Image(width: 800, height: 600);
+    for (final p in photo) {
+      p
+        ..r = (p.x * 255 ~/ 800)
+        ..g = (p.y * 255 ~/ 600)
+        ..b = ((p.x * 7 + p.y * 13) % 256);
+    }
+    expect(looksLikeSheet(img.encodeJpg(photo)), isFalse);
+  });
+
   test('a real sheet from SHEET_FILE splits into stickers', () {
     final sheet = img.decodeImage(File(realSheet!).readAsBytesSync())!;
     final r = splitSheet(sheet);

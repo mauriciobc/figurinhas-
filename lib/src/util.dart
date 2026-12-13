@@ -33,6 +33,9 @@ String? authorValidator(String? value, BuildContext context) {
 }
 
 Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext context) async {
+  // The caller's context can sit above the app's Localizations (quick mode
+  // calls this from the app itself), so read the texts from the navigator.
+  context = navigatorKey.currentContext ?? context;
   try {
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {

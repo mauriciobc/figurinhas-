@@ -33,9 +33,13 @@ class SettingsService {
 
   Future<bool> googleFonts() async => _prefs.getBool("googleFonts") ?? false;
 
-  Future<String> defaultTitle() async => _prefs.getString("defaultPackName") ?? "New sticker pack";
+  Future<String> defaultTitle() async =>
+      _prefs.getString("defaultPackName") ?? (await _isPortuguese() ? "Novo pacote de figurinhas" : "New sticker pack");
 
-  Future<String> defaultAuthor() async => _prefs.getString("defaultAuthor") ?? "auto-generated";
+  Future<String> defaultAuthor() async =>
+      _prefs.getString("defaultAuthor") ?? (await _isPortuguese() ? "Figurinhas" : "auto-generated");
+
+  Future<bool> _isPortuguese() async => (await locale()) == "pt";
 
   Future<String> locale() async => _prefs.getString("locale") ?? _getLocale();
 
