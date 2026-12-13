@@ -37,6 +37,16 @@ class StickerPackPageState extends State<StickerPackPage> {
           Expanded(
             child: DefaultSliverActivity(
               actions: [
+                if (!widget.pack.animated && widget.pack.stickers.length < 30)
+                  IconButton(
+                    tooltip: AppLocalizations.of(context)!.sheetImport,
+                    onPressed: () {
+                      Navigator.of(context)
+                          .pushNamed("/sheet", arguments: widget.pack)
+                          .then((_) => setState(() {}));
+                    },
+                    icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                  ),
                 IconButton(
                   tooltip: AppLocalizations.of(context)!.edit,
                   onPressed: () {

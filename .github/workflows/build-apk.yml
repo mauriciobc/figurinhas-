@@ -1,0 +1,59 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main, folha-de-figurinhas]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Criar arquivo de chaves vazio (opcional)
+        run: |
+          if [ ! -f lib/src/api_keys.dart ]; then
+            echo 'const String fontsKey = "";' > lib/src/api_keys.dart
+          fi
+
+      - name: Usar a chave de assinatura (se houver)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+            {
+              echo "storeFile=upload.jks"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyPassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+            } > android/key.properties
+          else
+            echo "Sem chave: o APK sai com a chave de debug deste build."
+          fi
+
+      - run: flutter pub get
+      - run: flutter test test/sheet_splitter_test.dart
+
+      - name: Compilar APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: figurinhas-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error

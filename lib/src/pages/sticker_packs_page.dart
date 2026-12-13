@@ -32,10 +32,19 @@ class StickerPacksPageState extends State<StickerPacksPage> {
     setState(() {});
   }
 
+  void _openSheetImport() {
+    Navigator.of(context).pushNamed("/sheet").then((_) => update());
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultSliverActivity(
       actions: [
+        IconButton(
+          tooltip: AppLocalizations.of(context)!.sheetImport,
+          onPressed: _openSheetImport,
+          icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+        ),
         IconButton(
           tooltip: AppLocalizations.of(context)!.settings,
           onPressed: () {
@@ -116,6 +125,13 @@ class StickerPacksPageState extends State<StickerPacksPage> {
                       AppLocalizations.of(context)!.clickOnTheBottomRightToAddAStickerPack,
                       textAlign: TextAlign.center,
                     ),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: _openSheetImport,
+                    icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                    label: Text(AppLocalizations.of(context)!.sheetImportShort),
                   ),
                 ],
               ),

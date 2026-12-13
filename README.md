@@ -1,3 +1,17 @@
+# Figurinhas (com recorte automático)
+
+Esta é uma versão modificada do app **Stickers**, de lolocomotive (https://github.com/lolocomotive/stickers), distribuída sob a mesma licença GPL-3.0.
+
+O que muda nesta versão:
+
+- **Importar folha de figurinhas**: escolha uma imagem com várias figurinhas em grade e o app separa cada uma, remove o fundo quando ele é liso, ajusta para 512×512 e deixa você desmarcar as que não quer antes de criar o pacote.
+- Tradução para português do Brasil.
+- Identificador próprio (`de.loicezt.stickers.recorte`), para instalar ao lado do app original.
+
+O código do recorte está em `lib/src/sheet/`, com testes em `test/sheet_splitter_test.dart`.
+
+---
+
 # Stickers
 
 Simple android sticker maker for WhatsApp without ads.

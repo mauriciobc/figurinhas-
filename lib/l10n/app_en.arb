@@ -127,5 +127,58 @@
   "trimFailedMsg": "Try another video, and if it still doesn't work, head to GitHub to submit an Issue",
   "fontsManagerDetails": "Add/remove fonts of the app",
   "clearCache": "Clear cache",
-  "thisWillRestart": "This will restart the app"
+  "thisWillRestart": "This will restart the app",
+  "sheetImport": "Cut a sticker sheet",
+  "sheetImportShort": "From a sheet",
+  "sheetIntroTitle": "Turn one image into a whole pack",
+  "sheetIntroBody": "Pick an image that holds several stickers. The app finds each one and cuts it out for you.",
+  "sheetIntroTip": "Works best with a transparent or single-color background.",
+  "sheetChooseImage": "Choose image",
+  "sheetChooseAnother": "Choose another image",
+  "sheetWorking": "Finding the stickers…",
+  "sheetSaving": "Saving stickers…",
+  "sheetFound": "{count} found, {selected} selected",
+  "@sheetFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "selected": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetTapToToggle": "Tap a sticker to leave it out.",
+  "sheetSelectAll": "Select all",
+  "sheetSelectNone": "Select none",
+  "sheetNothingFound": "No stickers found in this image",
+  "sheetNothingFoundBody": "Try an image where the stickers are separated by a transparent or single-color background.",
+  "sheetCreatePack": "Create pack with {count}",
+  "@sheetCreatePack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetAddToPack": "Add {count} to the pack",
+  "@sheetAddToPack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetNeedThree": "WhatsApp needs at least 3 stickers in a pack.",
+  "sheetMaxReached": "A pack holds up to 30 stickers. {free} more fit here.",
+  "@sheetMaxReached": {
+    "placeholders": {
+      "free": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetNewPackTitle": "Name the new pack",
+  "sheetCouldntRead": "Couldn't read this image",
+  "sheetSaveFailed": "Couldn't save the stickers"
 }
