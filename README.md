@@ -1,11 +1,14 @@
 # Figurinhas (com recorte automático)
 
+<img src="assets/icon/icon.png" width="96" alt="Ícone do Figurinhas">
+
 Esta é uma versão modificada do app **Stickers**, de lolocomotive (https://github.com/lolocomotive/stickers), distribuída sob a mesma licença GPL-3.0.
 
 O que muda nesta versão:
 
 - **Importar folha de figurinhas**: escolha uma imagem com várias figurinhas em grade e o app separa cada uma, remove o fundo quando ele é liso, ajusta para 512×512 e deixa você desmarcar as que não quer antes de criar o pacote.
 - Tradução para português do Brasil.
+- Identidade própria: ícone "Folha recortada" (adaptativo, com versão monocromática) e tela de abertura em verde. O desenho está em `assets/icon/`.
 - Identificador próprio (`de.loicezt.stickers.recorte`), para instalar ao lado do app original.
 - Correção do erro em que o WhatsApp recusava os pacotes (plugin atualizado, como no branch `dev` do original).
 - Assinatura fixa com uma chave **pública** (`android/app/figurinhas-publica.jks`), para cada APK novo instalar por cima do anterior. Por ser pública, qualquer pessoa poderia assinar um app que se instala por cima deste: use só para uso pessoal e baixe o APK apenas deste repositório.
