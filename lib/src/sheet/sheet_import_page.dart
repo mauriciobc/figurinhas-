@@ -6,12 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:image_editor/image_editor.dart' hide ImageSource;
 import 'package:image_picker/image_picker.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
-import 'package:stickers/src/checker_painter.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/sheet/sheet_review.dart';
 import 'package:stickers/src/sheet/sheet_splitter.dart';
 import 'package:stickers/src/util.dart';
 
@@ -41,11 +41,21 @@ class SheetImportPage extends StatefulWidget {
 
 class _SheetImportPageState extends State<SheetImportPage> {
   _Stage _stage = _Stage.intro;
-  List<Uint8List> _stickers = [];
-  final Set<int> _selected = {};
+  SheetReviewModel? _model;
+  bool _sheetView = false;
   int _saved = 0;
 
   int get _capacity => _maxStickers - (widget.pack?.stickers.length ?? 0);
+
+  @override
+  void dispose() {
+    _model?.dispose();
+    super.dispose();
+  }
+
+  void _modelChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
@@ -68,49 +78,35 @@ class _SheetImportPageState extends State<SheetImportPage> {
     setState(() => _stage = _Stage.working);
     try {
       final bytes = await read();
-      final stickers = await compute(splitSheetToPngs, bytes);
+      final review = await compute(splitSheetForReview, bytes);
       if (!mounted) return;
+      final model = SheetReviewModel(review, bytes, _capacity)..addListener(_modelChanged);
       setState(() {
-        _stickers = stickers;
-        _selected
-          ..clear()
-          ..addAll(List.generate(stickers.length.clamp(0, _capacity), (i) => i));
-        _stage = stickers.isEmpty ? _Stage.nothingFound : _Stage.review;
+        _model?.dispose();
+        _model = model;
+        _sheetView = false;
+        _stage = review.pngs.isEmpty ? _Stage.nothingFound : _Stage.review;
       });
     } catch (e) {
       debugPrint("Sheet split failed: $e");
       if (!mounted) return;
-      setState(() => _stage = _stickers.isEmpty ? _Stage.intro : _Stage.review);
+      setState(() => _stage = _model == null || _model!.items.isEmpty ? _Stage.intro : _Stage.review);
       _snack(l.sheetCouldntRead);
     }
-  }
-
-  void _toggle(int index) {
-    final l = AppLocalizations.of(context)!;
-    setState(() {
-      if (_selected.contains(index)) {
-        _selected.remove(index);
-      } else if (_selected.length < _capacity) {
-        _selected.add(index);
-      } else {
-        _snack(l.sheetMaxReached(_capacity));
-        return;
-      }
-      HapticFeedback.selectionClick();
-    });
-  }
-
-  void _selectAll(bool all) {
-    setState(() {
-      _selected.clear();
-      if (all) _selected.addAll(List.generate(_stickers.length.clamp(0, _capacity), (i) => i));
-    });
   }
 
   void _snack(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _open(int index) {
+    final model = _model;
+    if (model == null || index < 0) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => StickerDetailPage(model: model, initial: index),
+    ));
   }
 
   Future<void> _confirm() async {
@@ -134,14 +130,15 @@ class _SheetImportPageState extends State<SheetImportPage> {
       _stage = _Stage.saving;
       _saved = 0;
     });
-    final order = _selected.toList()..sort();
+    final model = _model!;
+    final order = model.selected.toList()..sort();
     try {
       final dir = Directory("$packsDir/${pack.id}");
       await dir.create(recursive: true);
       final stamp = DateTime.now().millisecondsSinceEpoch;
       final added = <Sticker>[];
       for (final i in order) {
-        final webp = await _encodeWebp(_stickers[i]);
+        final webp = await _encodeWebp(model.items[i].png);
         final out = File("${dir.path}/sheet_${stamp}_$i.webp");
         await out.writeAsBytes(webp);
         added.add(Sticker(out.path, ["❤"]));
@@ -185,7 +182,7 @@ class _SheetImportPageState extends State<SheetImportPage> {
     final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.sheetImport),
+        title: Text(_stage == _Stage.review ? l.reviewTitle : l.sheetImport),
         actions: [
           if (_stage == _Stage.review)
             IconButton(
@@ -226,7 +223,7 @@ class _SheetImportPageState extends State<SheetImportPage> {
           _Stage.saving => _Progress(
               key: const ValueKey("saving"),
               label: l.sheetSaving,
-              value: _selected.isEmpty ? null : _saved / _selected.length,
+              value: (_model?.selected.isEmpty ?? true) ? null : _saved / _model!.selected.length,
             ),
           _Stage.review => _buildReview(context, l),
         },
@@ -236,53 +233,27 @@ class _SheetImportPageState extends State<SheetImportPage> {
   }
 
   Widget _buildReview(BuildContext context, AppLocalizations l) {
-    final theme = Theme.of(context);
-    final allSelected = _selected.length == _stickers.length.clamp(0, _capacity);
-    return CustomScrollView(
+    final model = _model!;
+    return Column(
       key: const ValueKey("review"),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-          sliver: SliverToBoxAdapter(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l.sheetFound(_stickers.length, _selected.length), style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 2),
-                      Text(
-                        l.sheetTapToToggle,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _selectAll(!allSelected),
-                  child: Text(allSelected ? l.sheetSelectNone : l.sheetSelectAll),
-                ),
-              ],
-            ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: false, label: Text(l.reviewTabStickers), icon: const Icon(Icons.grid_view)),
+              ButtonSegment(value: true, label: Text(l.reviewTabSheet), icon: const Icon(Icons.image_outlined)),
+            ],
+            selected: {_sheetView},
+            onSelectionChanged: (v) => setState(() => _sheetView = v.first),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-          sliver: SliverGrid.builder(
-            itemCount: _stickers.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: colCount(MediaQuery.sizeOf(context).width),
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-            ),
-            itemBuilder: (context, i) => _StickerTile(
-              png: _stickers[i],
-              index: i,
-              selected: _selected.contains(i),
-              onTap: () => _toggle(i),
-            ),
-          ),
+        Expanded(
+          child: _sheetView
+              ? SheetBoxesView(model: model, onOpen: _open, onMessage: _snack)
+              : ReviewGrid(model: model, onOpen: _open, onFull: () => _snack(l.sheetMaxReached(_capacity))),
         ),
       ],
     );
@@ -290,13 +261,10 @@ class _SheetImportPageState extends State<SheetImportPage> {
 
   Widget _buildBottomBar(BuildContext context, AppLocalizations l) {
     final theme = Theme.of(context);
-    final count = _selected.length;
+    final model = _model!;
+    final count = model.selected.length;
     final total = count + (widget.pack?.stickers.length ?? 0);
-    final String? hint = total < _minStickers
-        ? l.sheetNeedThree
-        : _stickers.length > _capacity
-            ? l.sheetMaxReached(_capacity)
-            : null;
+    final String hint = total < _minStickers ? l.sheetNeedThree : l.reviewOutCount(model.leftOut, _capacity);
     return Material(
       color: theme.colorScheme.surfaceContainer,
       child: SafeArea(
@@ -307,7 +275,7 @@ class _SheetImportPageState extends State<SheetImportPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (hint != null) ...[
+              ...[
                 Text(
                   hint,
                   textAlign: TextAlign.center,
@@ -320,64 +288,6 @@ class _SheetImportPageState extends State<SheetImportPage> {
                 onPressed: count == 0 || total < _minStickers ? null : _confirm,
                 icon: Icon(widget.pack == null ? Icons.add : Icons.playlist_add),
                 label: Text(widget.pack == null ? l.sheetCreatePack(count) : l.sheetAddToPack(count)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StickerTile extends StatelessWidget {
-  const _StickerTile({required this.png, required this.index, required this.selected, required this.onTap});
-
-  final Uint8List png;
-  final int index;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    const radius = BorderRadius.all(Radius.circular(16));
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: "${index + 1}",
-      child: Material(
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 2.5 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              CustomPaint(painter: CheckerPainter(context)),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 160),
-                opacity: selected ? 1 : 0.35,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Image.memory(png, gaplessPlayback: true, filterQuality: FilterQuality.medium),
-                ),
-              ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
-                  child: selected
-                      ? Icon(Icons.check_circle, key: const ValueKey(true), color: scheme.primary, size: 24)
-                      : Icon(Icons.radio_button_unchecked,
-                          key: const ValueKey(false), color: scheme.onSurfaceVariant, size: 24),
-                ),
               ),
             ],
           ),

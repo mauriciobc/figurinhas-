@@ -32,21 +32,53 @@ const int _alphaThreshold = 40;
 /// copy and cut from the full resolution image.
 const int _analysisMaxSide = 1200;
 
+/// Why a cut-out sticker may deserve a second look.
+enum PieceFlag {
+  /// It touched a neighbour and was divided from it: a piece may be missing
+  /// or a bit of the neighbour may have stayed.
+  touching,
+
+  /// It touches the edge of the image, so it may be cut off.
+  border,
+
+  /// Much smaller than the others: maybe a loose bit, not a sticker.
+  small,
+
+  /// Few pixels: it will look blurry at WhatsApp's 512×512.
+  lowRes,
+}
+
+/// Where one sticker sits on the sheet, in pixels of the (orientation
+/// corrected) sheet, and why it may deserve a second look.
+class SheetPiece {
+  final int x, y, width, height;
+  final List<PieceFlag> flags;
+
+  const SheetPiece(this.x, this.y, this.width, this.height, this.flags);
+}
+
 class SheetSplitResult {
   /// Trimmed RGBA images, one per sticker, in reading order.
   final List<img.Image> stickers;
+
+  /// Where each sticker came from, in the same order as [stickers].
+  final List<SheetPiece> pieces;
   final int rows;
   final int columns;
+
+  /// Size of the sheet the pieces refer to.
+  final int sheetWidth, sheetHeight;
 
   /// True when the background had to be removed by colour.
   final bool removedBackground;
 
-  const SheetSplitResult(this.stickers, this.rows, this.columns, this.removedBackground);
+  const SheetSplitResult(this.stickers, this.rows, this.columns, this.removedBackground,
+      {this.pieces = const [], this.sheetWidth = 0, this.sheetHeight = 0});
 }
 
 /// Splits [source] into stickers. [source] is not modified.
 SheetSplitResult splitSheet(img.Image source) {
-  img.Image full = source.convert(numChannels: 4);
+  img.Image full = img.bakeOrientation(source).convert(numChannels: 4);
   if (identical(full, source)) full = source.clone();
 
   bool removedBackground = false;
@@ -221,14 +253,39 @@ SheetSplitResult splitSheet(img.Image source) {
   });
   final maxArea = cellArea.fold<int>(0, math.max);
 
-  final stickers = <img.Image>[];
-  for (var cell = 0; cell < nCells; cell++) {
-    if (cellArea[cell] < math.max(cellPixels[cell] * 0.01, maxArea * 0.05)) continue;
-    final sticker = _extractCell(full, assigned, w, h, scale, cell);
-    if (sticker != null) stickers.add(sticker);
+  // Pixels that came from a region spanning several cells: the sticker was
+  // divided from a neighbour it touched.
+  final spanPixels = List<int>.filled(nCells, 0);
+  for (var i = 0; i < w * h; i++) {
+    final id = labels[i];
+    if (id >= 0 && owner[id] == -2 && assigned[i] >= 0) spanPixels[assigned[i]]++;
   }
 
-  return SheetSplitResult(stickers, nRows, nCols, removedBackground);
+  final kept = <int>[
+    for (var cell = 0; cell < nCells; cell++)
+      if (cellArea[cell] >= math.max(cellPixels[cell] * 0.01, maxArea * 0.05)) cell
+  ];
+  final areas = [for (final c in kept) cellArea[c]]..sort();
+  final median = areas.isEmpty ? 0 : areas[areas.length ~/ 2];
+
+  final stickers = <img.Image>[];
+  final pieces = <SheetPiece>[];
+  for (final cell in kept) {
+    final cut = _extractCell(full, assigned, w, h, scale, cell);
+    if (cut == null) continue;
+    final (sticker, x, y, touchesEdge) = cut;
+    final flags = <PieceFlag>[
+      if (spanPixels[cell] >= cellArea[cell] * 0.2) PieceFlag.touching,
+      if (touchesEdge) PieceFlag.border,
+      if (areas.length >= 3 && cellArea[cell] < median * 0.3) PieceFlag.small,
+      if (math.max(sticker.width, sticker.height) < 160) PieceFlag.lowRes,
+    ];
+    stickers.add(sticker);
+    pieces.add(SheetPiece(x, y, sticker.width, sticker.height, flags));
+  }
+
+  return SheetSplitResult(stickers, nRows, nCols, removedBackground,
+      pieces: pieces, sheetWidth: full.width, sheetHeight: full.height);
 }
 
 /// After touching stickers were divided, a small piece of one sticker can
@@ -296,8 +353,10 @@ void _reattachOverhangs(Int32List labels, Int32List owner, Int32List assigned, L
   }
 }
 
-/// Crops one cell's pixels out of the full resolution image.
-img.Image? _extractCell(img.Image full, Int32List assigned, int w, int h, double scale, int cell) {
+/// Crops one cell's pixels out of the full resolution image. Returns the
+/// trimmed image, its top left corner on the sheet and whether it touches the
+/// edge of the sheet.
+(img.Image, int, int, bool)? _extractCell(img.Image full, Int32List assigned, int w, int h, double scale, int cell) {
   // Grow the cell's mask by one analysis pixel so the soft (anti-aliased)
   // outer edge of the outline survives.
   final keep = Uint8List(w * h);
@@ -349,7 +408,13 @@ img.Image? _extractCell(img.Image full, Int32List assigned, int w, int h, double
     }
   }
   if (tx1 < 0) return null;
-  return img.copyCrop(out, x: tx0, y: ty0, width: tx1 - tx0 + 1, height: ty1 - ty0 + 1);
+  final touchesEdge = minX <= 0 || minY <= 0 || maxX >= w - 1 || maxY >= h - 1;
+  return (
+    img.copyCrop(out, x: tx0, y: ty0, width: tx1 - tx0 + 1, height: ty1 - ty0 + 1),
+    x0 + tx0,
+    y0 + ty0,
+    touchesEdge,
+  );
 }
 
 /// Returns the cell boundaries along one axis, including 0 and the length.
@@ -658,6 +723,163 @@ List<Uint8List> splitSheetToPngs(Uint8List encoded) {
   if (decoded == null) throw const FormatException("unreadable image");
   final result = splitSheet(decoded);
   return [for (final s in result.stickers) img.encodePng(fitToSquare(s))];
+}
+
+/// Everything the review screen needs from one split: each sticker as a
+/// 512×512 PNG, where it came from, and a small copy of the sheet to draw the
+/// boxes on.
+class SheetReview {
+  final List<Uint8List> pngs;
+  final List<SheetPiece> pieces;
+  final int sheetWidth, sheetHeight;
+
+  /// JPEG of the sheet (orientation corrected, on white), at most
+  /// [previewMaxSide] on its longest side.
+  final Uint8List preview;
+
+  const SheetReview(this.pngs, this.pieces, this.sheetWidth, this.sheetHeight, this.preview);
+}
+
+const int previewMaxSide = 1600;
+
+/// Runs [splitSheet] for the review screen. Suitable for `compute()`.
+SheetReview splitSheetForReview(Uint8List encoded) {
+  final decoded = img.decodeImage(encoded);
+  if (decoded == null) throw const FormatException("unreadable image");
+  final sheet = img.bakeOrientation(decoded);
+  final result = splitSheet(sheet);
+  return SheetReview(
+    [for (final s in result.stickers) img.encodePng(fitToSquare(s))],
+    result.pieces,
+    result.sheetWidth,
+    result.sheetHeight,
+    _previewJpg(sheet),
+  );
+}
+
+Uint8List _previewJpg(img.Image sheet) {
+  final s = math.min(1.0, previewMaxSide / math.max(sheet.width, sheet.height));
+  final small = img.copyResize(sheet,
+      width: math.max(1, (sheet.width * s).round()),
+      height: math.max(1, (sheet.height * s).round()),
+      interpolation: img.Interpolation.average);
+  final canvas = img.Image(width: small.width, height: small.height, numChannels: 3)
+    ..clear(img.ColorRgb8(255, 255, 255));
+  img.compositeImage(canvas, small.convert(numChannels: 4));
+  return img.encodeJpg(canvas, quality: 85);
+}
+
+/// A rectangle of the sheet to cut by hand, for `compute()`.
+class CutRequest {
+  final Uint8List encoded;
+  final int x, y, width, height;
+
+  const CutRequest(this.encoded, this.x, this.y, this.width, this.height);
+}
+
+/// Cuts the sticker inside a rectangle the person drew or adjusted on the
+/// sheet. The background goes as in [splitSheet]; bits of neighbours that
+/// only poke into the rectangle from its edge go too. Returns null when
+/// nothing is left. Suitable for `compute()`.
+(Uint8List, SheetPiece)? cutRegion(CutRequest r) {
+  final decoded = img.decodeImage(r.encoded);
+  if (decoded == null) throw const FormatException("unreadable image");
+  img.Image full = img.bakeOrientation(decoded).convert(numChannels: 4);
+  final x0 = r.x.clamp(0, full.width - 1), y0 = r.y.clamp(0, full.height - 1);
+  final x1 = (r.x + r.width).clamp(x0 + 1, full.width), y1 = (r.y + r.height).clamp(y0 + 1, full.height);
+  if (_transparentBorderFraction(full) < 0.5) {
+    // Estimate the background from the whole sheet, as the split did, but
+    // only clear around the rectangle to keep it quick.
+    final pad = math.max(16, ((x1 - x0) + (y1 - y0)) ~/ 8);
+    final ax = math.max(0, x0 - pad), ay = math.max(0, y0 - pad);
+    final area = img.copyCrop(full,
+        x: ax, y: ay, width: math.min(full.width, x1 + pad) - ax, height: math.min(full.height, y1 + pad) - ay);
+    removeBackground(area);
+    full = img.Image(width: full.width, height: full.height, numChannels: 4);
+    img.compositeImage(full, area, dstX: ax, dstY: ay, blend: img.BlendMode.direct);
+  }
+  final crop = img.copyCrop(full, x: x0, y: y0, width: x1 - x0, height: y1 - y0);
+  final w = crop.width, h = crop.height;
+
+  // Connected parts; drop the small ones that come in from the edge.
+  final labels = Int32List(w * h)..fillRange(0, w * h, -1);
+  final sizes = <int>[];
+  final edge = <bool>[];
+  final stack = <int>[];
+  for (var start = 0; start < w * h; start++) {
+    if (labels[start] != -1 || crop.getPixel(start % w, start ~/ w).a <= _alphaThreshold) continue;
+    final id = sizes.length;
+    var n = 0;
+    var touches = false;
+    labels[start] = id;
+    stack.add(start);
+    while (stack.isNotEmpty) {
+      final i = stack.removeLast();
+      n++;
+      final x = i % w, y = i ~/ w;
+      if (x == 0 || y == 0 || x == w - 1 || y == h - 1) touches = true;
+      for (var dy = -1; dy <= 1; dy++) {
+        final ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (var dx = -1; dx <= 1; dx++) {
+          final nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          final j = ny * w + nx;
+          if (labels[j] == -1 && crop.getPixel(nx, ny).a > _alphaThreshold) {
+            labels[j] = id;
+            stack.add(j);
+          }
+        }
+      }
+    }
+    sizes.add(n);
+    edge.add(touches);
+  }
+  if (sizes.isEmpty) return null;
+  final largest = sizes.reduce(math.max);
+  final keep = [for (var id = 0; id < sizes.length; id++) !edge[id] || sizes[id] >= largest * 0.25];
+
+  var tx0 = w, ty0 = h, tx1 = -1, ty1 = -1;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = y * w + x;
+      final id = labels[i];
+      final p = crop.getPixel(x, y);
+      if (id == -1 ? p.a > 0 && !_nearKept(labels, keep, x, y, w, h) : !keep[id]) {
+        p.a = 0;
+        continue;
+      }
+      if (id != -1 || p.a > 8) {
+        if (p.a <= 8) continue;
+        if (x < tx0) tx0 = x;
+        if (y < ty0) ty0 = y;
+        if (x > tx1) tx1 = x;
+        if (y > ty1) ty1 = y;
+      }
+    }
+  }
+  if (tx1 < 0) return null;
+  final sticker = img.copyCrop(crop, x: tx0, y: ty0, width: tx1 - tx0 + 1, height: ty1 - ty0 + 1);
+  final flags = [if (math.max(sticker.width, sticker.height) < 160) PieceFlag.lowRes];
+  return (
+    img.encodePng(fitToSquare(sticker)),
+    SheetPiece(x0 + tx0, y0 + ty0, sticker.width, sticker.height, flags),
+  );
+}
+
+/// Soft edge pixels (below the threshold) stay only next to a kept part.
+bool _nearKept(Int32List labels, List<bool> keep, int x, int y, int w, int h) {
+  for (var dy = -1; dy <= 1; dy++) {
+    final ny = y + dy;
+    if (ny < 0 || ny >= h) continue;
+    for (var dx = -1; dx <= 1; dx++) {
+      final nx = x + dx;
+      if (nx < 0 || nx >= w) continue;
+      final id = labels[ny * w + nx];
+      if (id >= 0 && keep[id]) return true;
+    }
+  }
+  return false;
 }
 
 /// Decides whether a shared image looks like a sticker sheet: it needs at

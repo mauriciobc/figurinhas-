@@ -223,5 +223,98 @@
     }
   },
   "complete": "Finish",
-  "moreOptions": "More options"
+  "moreOptions": "More options",
+  "reviewTitle": "Review the cutouts",
+  "reviewTabStickers": "Stickers",
+  "reviewTabSheet": "On the sheet",
+  "reviewFound": "{count, plural, =1{Found 1 sticker} other{Found {count} stickers}}",
+  "@reviewFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewTapHint": "Tap a sticker to see it up close.",
+  "reviewNeedsLook": "{count, plural, =1{1 is worth a look} other{{count} are worth a look}}",
+  "@reviewNeedsLook": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewSee": "See",
+  "reviewBackground": "Background:",
+  "bgChecker": "Checker",
+  "bgChatLight": "Light chat",
+  "bgChatDark": "Dark chat",
+  "reviewOutCount": "{out, plural, =0{Up to {max} fit} other{{out} left out · up to {max} fit}}",
+  "@reviewOutCount": {
+    "placeholders": {
+      "out": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "sheetViewHint": "Each box is a sticker. Tap one to see it up close.",
+  "sheetViewHintMissing": "Missed one? Use Cut out one more.",
+  "cutOneMore": "Cut out one more",
+  "drawHint": "Drag around the sticker that was missed.",
+  "cutAdded": "Sticker {number} added",
+  "@cutAdded": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "cutNothing": "No sticker found in that area",
+  "pinchToZoom": "Pinch to zoom",
+  "detailTitle": "Sticker {number} of {total}",
+  "@detailTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "adjustOnSheet": "Adjust on the sheet",
+  "adjustOnSheetHint": "Move the box over the original image",
+  "removeFromPack": "Leave out of the pack",
+  "removeFromPackHint": "It stays here if you change your mind",
+  "putBack": "Put it back",
+  "putBackHint": "It goes back into the pack",
+  "previousSticker": "Previous",
+  "nextSticker": "Next",
+  "swipeHint": "Swipe sideways to move between stickers",
+  "adjustTitle": "Adjust sticker {number}",
+  "@adjustTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "adjustHint": "Drag the edges until the whole sticker fits.",
+  "adjustHint2": "The background outside the box is removed again.",
+  "cutting": "Cutting out…",
+  "flagTouching": "Touching",
+  "flagTouchingTitle": "It may be cut off",
+  "flagTouchingBody": "It touched another sticker and was separated. Check that no piece is missing and no part of the neighbour stayed.",
+  "flagBorder": "At the edge",
+  "flagBorderTitle": "It may be cut off",
+  "flagBorderBody": "It touches the edge of the image. If a piece is missing, the original image is cut too.",
+  "flagSmall": "Small",
+  "flagSmallTitle": "It may not be a sticker",
+  "flagSmallBody": "It is much smaller than the others. It may be a loose bit, like a heart or some text.",
+  "flagLowRes": "Blurry",
+  "flagLowResTitle": "It may look blurry",
+  "flagLowResBody": "It has few pixels and WhatsApp will enlarge it. A bigger image of the sheet fixes this."
 }

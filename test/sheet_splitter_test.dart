@@ -84,6 +84,46 @@ void main() {
     expect(s.height, 512);
   });
 
+  test('review keeps where each sticker is and flags the touching ones', () {
+    final sheet = syntheticSheet();
+    // Join the first two figures of the second row for real.
+    img.fillRect(sheet, x1: 150, y1: 330, x2: 330, y2: 346, color: img.ColorRgba8(16, 185, 129, 255));
+    final r = splitSheetForReview(img.encodePng(sheet));
+    expect(r.pngs.length, 20);
+    expect(r.pieces.length, 20);
+    expect(r.sheetWidth, sheet.width);
+    expect(r.sheetHeight, sheet.height);
+    for (final p in r.pieces) {
+      expect(p.x, inInclusiveRange(0, sheet.width));
+      expect(p.y, inInclusiveRange(0, sheet.height));
+      expect(p.x + p.width, lessThanOrEqualTo(sheet.width));
+      expect(p.y + p.height, lessThanOrEqualTo(sheet.height));
+    }
+    // The two neighbours that touch on the second row are flagged.
+    expect(r.pieces.where((p) => p.flags.contains(PieceFlag.touching)).length, greaterThanOrEqualTo(1));
+    final preview = img.decodeJpg(r.preview)!;
+    expect(preview.width, sheet.width);
+  });
+
+  test('cutting a box by hand gives the sticker inside it', () {
+    final sheet = syntheticSheet();
+    final white = img.Image(width: sheet.width, height: sheet.height, numChannels: 4);
+    img.fill(white, color: img.ColorRgba8(255, 255, 255, 255));
+    img.compositeImage(white, sheet);
+    for (final bytes in [img.encodePng(sheet), img.encodeJpg(white)]) {
+      // Third sticker of the first row, with a margin that reaches its neighbours.
+      final cut = cutRegion(CutRequest(bytes, 470, 0, 260, 240));
+      expect(cut, isNotNull);
+      final (png, piece) = cut!;
+      final out = img.decodePng(png)!;
+      expect(out.width, 512);
+      expect(piece.x, inInclusiveRange(500, 540));
+      expect(piece.width, inInclusiveRange(120, 200));
+    }
+    // An empty corner gives nothing.
+    expect(cutRegion(CutRequest(img.encodePng(sheet), 0, 0, 10, 10)), isNull);
+  });
+
   final realSheet = Platform.environment['SHEET_FILE'];
   test('a shared sheet is recognised as a sheet', () {
     final sheet = syntheticSheet();
