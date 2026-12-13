@@ -7,6 +7,8 @@ O que muda nesta versão:
 - **Importar folha de figurinhas**: escolha uma imagem com várias figurinhas em grade e o app separa cada uma, remove o fundo quando ele é liso, ajusta para 512×512 e deixa você desmarcar as que não quer antes de criar o pacote.
 - Tradução para português do Brasil.
 - Identificador próprio (`de.loicezt.stickers.recorte`), para instalar ao lado do app original.
+- Correção do erro em que o WhatsApp recusava os pacotes (plugin atualizado, como no branch `dev` do original).
+- Assinatura fixa com uma chave **pública** (`android/app/figurinhas-publica.jks`), para cada APK novo instalar por cima do anterior. Por ser pública, qualquer pessoa poderia assinar um app que se instala por cima deste: use só para uso pessoal e baixe o APK apenas deste repositório.
 
 O código do recorte está em `lib/src/sheet/`, com testes em `test/sheet_splitter_test.dart`.
 

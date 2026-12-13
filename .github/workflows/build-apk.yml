@@ -30,24 +30,6 @@ jobs:
             echo 'const String fontsKey = "";' > lib/src/api_keys.dart
           fi
 
-      - name: Usar a chave de assinatura (se houver)
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
-            {
-              echo "storeFile=upload.jks"
-              echo "storePassword=$KEYSTORE_PASSWORD"
-              echo "keyPassword=$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-            } > android/key.properties
-          else
-            echo "Sem chave: o APK sai com a chave de debug deste build."
-          fi
-
       - run: flutter pub get
       - run: flutter test test/sheet_splitter_test.dart
 

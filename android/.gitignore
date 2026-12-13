@@ -13,3 +13,4 @@ key.properties
 **/*.jks
 
 .vscode
+!app/figurinhas-publica.jks

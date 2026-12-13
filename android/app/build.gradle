@@ -59,19 +59,25 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
-            create("release") {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
                 keyAlias = keystoreProperties["keyAlias"]
                 keyPassword = keystoreProperties["keyPassword"]
                 storeFile = file(keystoreProperties["storeFile"])
                 storePassword = keystoreProperties["storePassword"]
+            } else {
+                // Chave fixa e PÚBLICA (de propósito): assim cada APK novo se instala
+                // por cima do anterior. Não serve para publicar em loja.
+                keyAlias = "figurinhas"
+                keyPassword = "figurinhas-publica"
+                storeFile = file("figurinhas-publica.jks")
+                storePassword = "figurinhas-publica"
             }
         }
     }
     buildTypes {
         release {
-            // Sem key.properties, assina com a chave de debug para uso pessoal.
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig signingConfigs.release
         }
     }
     externalNativeBuild {
